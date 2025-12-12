@@ -9,7 +9,7 @@ function App() {
     const [users, setUsers] = useState([])
     const [firstName, setFirstName] = useState("");
     const [lastName, setLastName] = useState("");
-    const [buttonDisabled, setButtonDisabled] = useState(false);
+    const [buttonDisabled, setButtonDisabled] = useState(false); // כדי שלא יהיה אפשר ללחוץ על כפתור הוספת יוזר - נגדיר במהשמך שזה יהיה לא לחיץ כאשר השם פרטי או משפחה ריק או כשהגדרנו טרו ארחי שלחצנו להוסיף
     const [errorCode, setErrorCode] = useState(null);
 
 
@@ -17,8 +17,16 @@ function App() {
     const getAllUsers = () => {
         axios.get("http://localhost:8989/all")//בקשת API שמביאה את כל היוזרים
             .then((response) => {
-                setUsers(response.data.userList)//יוזרליסט זה בעצם השם של המערך שקראתי לו, איפה לראות את זה בבקשה עצמה
+                setUsers(response.data.userList)//יוזרליסט זה בעצם השם של המערך שקראתי לו, אפשר לראות את זה בבקשה עצמה
             })
+        // תזכורת: ככה שלחנו בקשה לקבל את כל היוזרים והחזיר לנו בהתאם לסטנדרטיזציה
+        //  @RequestMapping("/all")//בבקשה מחזירה איזשהו ג'ייסון
+        //     public BasicResponse getAllUsers () {
+        //         return new AllUsersResponse( // מחלקה שירשה מבייסיק רספונס
+        //                 true, // האם הצליח
+        //                 null, // קוד שגיאה
+        //                 this.AllUsers()); // כל היוזרים באול יוזרס ריספונס
+        //     }
     }
 
     useEffect(() => {//מזמנים את הפונקציה מיד כשעולה הקומפוננטה
@@ -26,6 +34,7 @@ function App() {
     }, []);
 
     const errorCodeMessage = () => {
+        // לפי מה שחזר בעת הבקשה לשרת אם היא לא הצליחה: setErrorCode(response.data.errorCode) (למטה)
         if (errorCode == 3000) {//בג'אווה סקריפט אין משמעות לטיפוסי נתונים, אז זה לא משנה אם זה 2 שווה או 3 שווה
             return "First name is required";
         } else if (errorCode == 3001) {
@@ -38,37 +47,43 @@ function App() {
         <>
             {
                 errorCode != null &&//ואז אם הוא באמת לא יהיה נאל אנחנו נראה הודעה
+                // ברגע שלא נאל זה אומר שקרתה שגיאה כי עשינו לסטייט השגיאה סט (למטה) בעת הבקשה ששלחנו מהשרת אחרי לחיצת הכפתור.
                 <>
                     Something went wrong
                     <div>
-                        {errorCodeMessage()}
+                        {errorCodeMessage() // יקרא למתודה שתציג מה קוד השגיאה והסבר - לפי מה שחוזר 3000 או 3001 (אחרי שעשינו בבקשה לשרת את זה, אם לא היה success׳: setErrorCode(response.data.errorCode) )
+                        }
                     </div>
                 </>
             }
 
             <div>
-                <div>{/*יצרנו סטייטים עבור שם פרטי ושם משפחה*/}
+                <div>
+                    {/*יצרנו סטייטים עבור שם פרטי ושם משפחה*/}
                     <input placeholder={"Enter first name"} value={firstName} onChange={(event) => {
                         setFirstName(event.target.value)
                     }}/>
                     <input placeholder={"Enter last name"} value={lastName} onChange={(event) => {
                         setLastName(event.target.value)
                     }}/>
+
                     <button
                         disabled={firstName.length == 0 || lastName.length == 0 || buttonDisabled}
                         onClick={() => {
                             setButtonDisabled(true);//הופך את הפונקציה להיות טרו (שלא נוכל ללחוץ בטעות כמה פעמים ולהוסיף את אותו היוזר שוב..)
-                            //ואנחנו פונים לשרת רק(!) כאשר לוחצים על הכפתור!
+                            // גם נראה שזה יהיה נחוץ לדאטה בייס כדי שלא יהיו רשומות כפולות.
+                            //ואנחנו פונים לשרת רק(!) כאשר לוחצים על הכפתור! (בתוך און קליק)
                             axios.get("http://localhost:8989/create-user?first=" + firstName + "" +
                                 "&last=" + lastName + "&phone=1234567")//שמות ניקח מהסטייטים, לשים לב שבURL שלנו אנחנו כותבים את השדות בדיוק כמו שכתוב בשרת
-                                .then((response) => {
-                                    setButtonDisabled(false)//נהפוך אותו שוב לפולס
-                                    if (response.data.success) {//התווסף בהצלחה
-                                        getAllUsers();
-                                        setFirstName("");//משנה חזרה בסטייט לריקים במידה ויוזר ירצה להקליד משהו אחר והוא לא יראה את המשתנה הקודם שהקליד
+                                .then((response) => { // מה שיעשה אחרי שקיבלנו את התגובה מהשרת:
+                                    setButtonDisabled(false)//נהפוך אותו שוב לפולס כדי שיהיה ניתן להוסיף אחרכך מישהו חדש כבר אחרי ההוספה האחרונה
+                                    if (response.data.success) {//אם התווסף בהצלחה
+                                        getAllUsers(); // נקרא למתודה שמחזירה לי את כל היוזרים בג׳ייסון
+                                        setFirstName("");//משנה חזרה בסטייט לריקים במידה ויוזר ירצה להקליד משהו אחר והוא לא יראה את המשתנה הקודם שהקליד (אמור הוספת מישהו חדש אחרכך - לא ייתן לו אם ריק)
                                         setLastName("")
                                     } else {
-                                        setErrorCode(response.data.errorCode);//תשנה את השגיאה המתאימה בסטייט
+                                        setErrorCode(response.data.errorCode);//אם לא הצליחה, תשנה את השגיאה המתאימה בסטייט
+                                        // מציגים את זה בריטרן של app ב conditional rendering (למעלה)
                                     }
 
                                 })
